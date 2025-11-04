@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Plant Disease Detector</title>
+    <!-- Load Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for aesthetic font and loading spinner */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .container-card {
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+        }
+        .container-card:hover {
+            transform: translateY(-2px);
+        }
+        .loader {
+            border-top-color: #3b82f6;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+        @-webkit-keyframes spinner {
+            0% { -webkit-transform: rotate(0deg); }
+            100% { -webkit-transform: rotate(360deg); }
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-start justify-center">
+
+    <div class="w-full max-w-4xl mt-10">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-green-700">Crop Guardian AI</h1>
+            <p class="text-lg text-gray-500 mt-2">Diagnose plant diseases using an image and environmental data.</p>
+        </header>
+
+        <!-- Main Detection Card -->
+        <div class="bg-white p-6 md:p-10 rounded-xl container-card">
+            <h2 class="text-2xl font-semibold mb-6 text-gray-700 border-b pb-3">1. Input Details</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Left Column: Image and Context -->
+                <div>
+                    <!-- Image Upload -->
+                    <div class="mb-6">
+                        <label for="plantImage" class="block text-sm font-medium text-gray-700 mb-2">Upload Plant Image (Required)</label>
+                        <input type="file" id="plantImage" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100" />
+                        <p id="imageError" class="text-red-500 text-xs mt-1 hidden">Please select an image file.</p>
+                    </div>
+
+                    <!-- Contextual Data -->
+                    <div class="mb-6">
+                        <label for="location" class="block text-sm font-medium text-gray-700 mb-2">Location/Region (e.g., 'Tropical, low rainfall')</label>
+                        <input type="text" id="location" placeholder="e.g., California, Mediterranean climate" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 transition duration-150" value="Central India, high humidity, monsoon climate">
+                    </div>
+
+                    <div class="mb-6">
+                        <label for="plantationDate" class="block text-sm font-medium text-gray-700 mb-2">Approximate Planting Date</label>
+                        <input type="date" id="plantationDate" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 transition duration-150">
+                    </div>
+                </div>
+
+                <!-- Right Column: Image Preview -->
+                <div class="flex flex-col items-center justify-center bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <p class="text-gray-500 mb-3">Image Preview</p>
+                    <img id="imagePreview" class="max-w-full max-h-48 rounded-lg border border-dashed border-gray-400 p-2 object-contain" src="https://placehold.co/300x200/e5e7eb/6b7280?text=Upload+Image" alt="Image Preview" onerror="this.src='https://placehold.co/300x200/e5e7eb/6b7280?text=Upload+Image'">
+                </div>
+            </div>
+
+            <!-- Analyze Button -->
+            <button id="analyzeBtn" onclick="analyzePlant()" 
+                class="w-full flex items-center justify-center mt-6 px-6 py-3 border border-transparent text-base font-medium rounded-xl text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 shadow-lg shadow-green-200" disabled>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 mr-2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75m9.375-7.5H12c-2.322 0-4.662.338-7.002 1.014A9.875 9.875 0 0 0 1.5 12c0 2.457.948 4.706 2.503 6.486 2.34.676 4.68.991 7.002 1.014h9.375M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" />
+                </svg>
+                Analyze Plant Health
+            </button>
+            
+            <!-- Loading Indicator -->
+            <div id="loading" class="hidden flex justify-center items-center mt-6 p-4 bg-yellow-50 rounded-lg">
+                <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-8 w-8 mr-3"></div>
+                <span class="text-yellow-700 font-medium">Analyzing image and generating diagnosis...</span>
+            </div>
+        </div>
+
+        <!-- AI Output Card -->
+        <div class="bg-white p-6 md:p-10 rounded-xl container-card mt-8">
+            <h2 class="text-2xl font-semibold mb-6 text-gray-700 border-b pb-3">2. Diagnosis & Solution</h2>
+            
+            <div id="output" class="min-h-[150px] bg-gray-50 p-4 rounded-lg text-gray-800 whitespace-pre-wrap">
+                <p class="text-gray-500 italic">Results will appear here after analysis. The AI will provide a diagnosis and specific treatment steps.</p>
+            </div>
+            <div id="sources" class="text-xs text-gray-500 mt-2"></div>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- API Configuration ---
+        // Using gemini-2.5-flash-preview-09-2025 for multimodal (image + text) tasks
+        const MODEL_NAME = "gemini-2.5-flash-preview-09-2025";
+        const apiKey = ""; // Canvas environment automatically provides the key
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+
+        // --- DOM Elements ---
+        const imageInput = document.getElementById('plantImage');
+        const imagePreview = document.getElementById('imagePreview');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const outputDiv = document.getElementById('output');
+        const loadingDiv = document.getElementById('loading');
+        const sourcesDiv = document.getElementById('sources');
+        const imageError = document.getElementById('imageError');
+        
+        // --- Event Listeners ---
+        // Enable button when an image is selected and show preview
+        imageInput.addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                imageError.classList.add('hidden');
+                analyzeBtn.disabled = false;
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    imagePreview.src = e.target.result;
+                }
+                reader.readAsDataURL(file);
+            } else {
+                imagePreview.src = 'https://placehold.co/300x200/e5e7eb/6b7280?text=Upload+Image';
+                analyzeBtn.disabled = true;
+            }
+        });
+
+        /**
+         * Converts a File object to a Base64 string for the API payload.
+         * @param {File} file - The file to convert.
+         * @returns {Promise<string>} - The Base64 string of the file data.
+         */
+        function convertToBase64(file) {
+            return new Promise((resolve, reject) => {
+                if (!file) {
+                    return reject('No file provided.');
+                }
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.split(',')[1]); // Only data part
+                reader.onerror = error => reject(error);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        /**
+         * Main function to trigger analysis, API call, and result display.
+         */
+        async function analyzePlant() {
+            const file = imageInput.files[0];
+            const location = document.getElementById('location').value.trim();
+            const plantingDate = document.getElementById('plantationDate').value;
+
+            if (!file) {
+                imageError.classList.remove('hidden');
+                return;
+            }
+            
+            // UI Update: Disable button, clear output, show loading
+            analyzeBtn.disabled = true;
+            outputDiv.innerHTML = '';
+            sourcesDiv.innerHTML = '';
+            loadingDiv.classList.remove('hidden');
+
+            try {
+                const base64Image = await convertToBase64(file);
+                const mimeType = file.type;
+
+                // --- Construct the Prompt ---
+                let textPrompt = `Analyze the plant disease visible in the image.`;
+                textPrompt += `\n\nContextual Data:`;
+                textPrompt += `\n- Location/Climate: ${location || 'Not provided'}`;
+                textPrompt += `\n- Planting Date: ${plantingDate || 'Not provided'}`;
+                textPrompt += `\n\nBased on the image and context, provide a detailed diagnosis of the most likely disease and a practical, step-by-step solution for treatment. Use clear headings for Diagnosis and Solution.`;
+
+
+                const payload = {
+                    contents: [
+                        {
+                            role: "user",
+                            parts: [
+                                { text: textPrompt },
+                                {
+                                    inlineData: {
+                                        mimeType: mimeType,
+                                        data: base64Image
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                    // Use Google Search for grounding to ensure diagnosis and solutions are current
+                    tools: [{ "google_search": {} }], 
+                };
+
+                let response, result, attempts = 0;
+                const maxAttempts = 3;
+                
+                // Fetch with exponential backoff for robustness
+                while (attempts < maxAttempts) {
+                    try {
+                        response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.ok) {
+                            result = await response.json();
+                            break; // Success, exit loop
+                        } else {
+                            // Throw error to trigger retry if HTTP status is not ok
+                            throw new Error(`HTTP Error: ${response.status}`);
+                        }
+
+                    } catch (error) {
+                        attempts++;
+                        if (attempts >= maxAttempts) {
+                            console.error("Gemini API call failed after multiple retries:", error);
+                            throw new Error("Failed to connect to AI service. Please try again.");
+                        }
+                        const delay = Math.pow(2, attempts) * 1000;
+                        await new Promise(res => setTimeout(res, delay)); // Exponential backoff
+                        console.warn(`Attempt ${attempts} failed. Retrying in ${delay / 1000}s...`);
+                    }
+                }
+                
+                if (!result || !result.candidates || result.candidates.length === 0) {
+                     throw new Error("AI did not return a valid response.");
+                }
+
+                // Process the successful response
+                const candidate = result.candidates[0];
+                const text = candidate.content?.parts?.[0]?.text || "No detailed analysis was returned.";
+                
+                // Extract grounding sources
+                let sources = [];
+                const groundingMetadata = candidate.groundingMetadata;
+                if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                    sources = groundingMetadata.groundingAttributions
+                        .map(attribution => ({
+                            uri: attribution.web?.uri,
+                            title: attribution.web?.title,
+                        }))
+                        .filter(source => source.uri && source.title); 
+                }
+
+                // Display results
+                outputDiv.innerHTML = formatTextForHtml(text);
+                
+                if (sources.length > 0) {
+                    sourcesDiv.innerHTML = 'Source(s): ' + sources.map(s => `<a href="${s.uri}" target="_blank" class="text-blue-500 hover:text-blue-700 underline">${s.title}</a>`).join(', ');
+                }
+
+            } catch (error) {
+                outputDiv.innerHTML = `<p class="text-red-600 font-semibold">Error during analysis:</p><p>${error.message}</p>`;
+                console.error("Analysis Error:", error);
+
+            } finally {
+                // UI Update: Hide loading, enable button
+                loadingDiv.classList.add('hidden');
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        /**
+         * Simple function to convert markdown-like headings to HTML for better display.
+         */
+        function formatTextForHtml(text) {
+            let html = text.replace(/##\s*(.*)/g, '<h3 class="text-xl font-semibold mt-4 mb-2 text-green-600">$1</h3>');
+            html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            return html.replace(/\n/g, '<br>');
+        }
+    </script>
+</body>
+</html>
